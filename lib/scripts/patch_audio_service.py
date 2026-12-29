@@ -34,6 +34,13 @@ static BOOL PiliPlusIsAppForeground(void) {
 
 '''
 
+INTERFACE = '''@interface AudioServicePlugin ()
+- (instancetype)initWithRegistrar:(NSObject<FlutterPluginRegistrar> *)registrar;
+- (void)piliPlusAppStateChanged:(NSNotification *)notification;
+@end
+
+'''
+
 NOTIFY = r'''            // PiliPlus patch: refresh Now Playing when the app moves between
             // foreground and background, so the island entry appears only while
             // the app is not on screen.
@@ -50,7 +57,8 @@ NOTIFY = r'''            // PiliPlus patch: refresh Now Playing when the app mov
                                                      selector:@selector(piliPlusAppStateChanged:)
                                                          name:UIApplicationWillResignActiveNotification
                                                        object:nil];
-#endif'''
+#endif
+'''
 
 METHOD = r'''
 // PiliPlus patch
@@ -100,7 +108,7 @@ def patch(path):
     impl = "@implementation AudioServicePlugin"
     if impl not in src:
         return "anchor not found (@implementation)"
-    src = src.replace(impl, HELPER + impl, 1)
+    src = src.replace(impl, HELPER + INTERFACE + impl, 1)
 
     # observers inside the one-time init
     anchor = "            [registrar addMethodCallDelegate:instance channel:handlerChannel];\n"
