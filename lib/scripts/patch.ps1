@@ -265,6 +265,40 @@ try {
 
 flutter pub get
 
+# FLUTTER 3.50 COMPAT: nativeapi's desktop entry point uses Dart APIs this SDK
+# does not expose (Isolate.create, NativeCallable.isolateGroupBound), which
+# breaks Dart kernel compilation even though runNativeApp() is never called on
+# iOS/Android. Replace it with a stub.
+$NativeApiDir = Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory |
+    Where-Object { $_.Name -like "nativeapi-*" } |
+    Select-Object -Last 1
+
+if ($NativeApiDir) {
+    $NativeApiFile = Join-Path $NativeApiDir.FullName "lib/src/run_native_app.dart"
+    if (Test-Path $NativeApiFile) {
+        Write-Host "patching nativeapi: $NativeApiFile"
+        Set-Content -Path $NativeApiFile -Encoding utf8NoBOM -Value @'
+// Patched for the Flutter 3.50 toolchain.
+// The original implementation needs Dart APIs that this SDK does not expose
+// (Isolate.create, NativeCallable.isolateGroupBound). runNativeApp() is a
+// desktop-only entry point and is never called on iOS or Android.
+void runNativeApp(void Function() main) {
+  throw UnsupportedError('runNativeApp() is unavailable in this build');
+}
+'@
+    }
+}
+
+# PiliPlus: keep the system Now Playing entry (i.e. the Dynamic Island card)
+# off while the app is on screen, and publish it only once we are backgrounded.
+$AudioServicePatcher = "lib/scripts/patch_audio_service.py"
+if (Test-Path $AudioServicePatcher) {
+    python3 $AudioServicePatcher "$env:HOME/.pub-cache"
+    if ($LASTEXITCODE -ne 0) {
+        throw "patch_audio_service.py failed"
+    }
+}
+
 $MaterialUiDir = Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory |
     Where-Object { $_.Name -like "material_ui-*" } |
     Select-Object -Last 1
